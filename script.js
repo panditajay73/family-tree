@@ -19,12 +19,10 @@ if (themeToggle) {
   themeToggle.addEventListener("click", () => {
     document.body.classList.toggle("dark");
 
-    // Toggle emoji icon 🌙 / ☀️
-    if (document.body.classList.contains("dark")) {
-      themeToggle.textContent = "☀️";
-    } else {
-      themeToggle.textContent = "🌙";
-    }
+    // Set initial icon
+if (themeToggle) {
+  themeToggle.textContent = document.body.classList.contains("dark") ? "☀️" : "🌙";
+}
 
     // Re-draw connectors (for contrast)
     setTimeout(() => drawAllConnectors(), 300);
@@ -365,3 +363,157 @@ if (themeToggle) {
     }
   };
 });
+
+document.getElementById("downloadTree").addEventListener("click", generatePDF);
+
+async function generatePDF(){
+
+const { jsPDF } = window.jspdf;
+
+const root = document.querySelector("#node1");
+const listHTML = "<ul>" + buildTreeList(root) + "</ul>";
+
+document.getElementById("pdfTreeList").innerHTML = listHTML;
+
+const staticElement = document.getElementById("pdfStatic");
+const treeElement = document.getElementById("pdfTreeList");
+
+const pdf = new jsPDF("p","mm","a4");
+
+const pageWidth = pdf.internal.pageSize.getWidth();
+const pageHeight = pdf.internal.pageSize.getHeight();
+
+const margin = 20;
+const usableWidth = pageWidth - margin*2;
+const usableHeight = pageHeight - margin*2;
+
+function drawBorder(){
+pdf.setLineWidth(1.2);
+pdf.rect(5,5,pageWidth-10,pageHeight-10);
+
+pdf.setLineWidth(0.3);
+pdf.rect(8,8,pageWidth-16,pageHeight-16);
+}
+
+/* ---------- PAGE 1 (STATIC DETAILS) ---------- */
+
+const canvas1 = await html2canvas(staticElement,{
+scale:2,
+useCORS:true,
+backgroundColor:"#ffffff"
+});
+
+const imgWidth1 = usableWidth;
+const imgHeight1 = canvas1.height * imgWidth1 / canvas1.width;
+
+drawBorder();
+
+pdf.addImage(
+canvas1.toDataURL("image/png"),
+"PNG",
+margin,
+margin,
+imgWidth1,
+imgHeight1
+);
+
+/* ---------- PAGE 2+ (TREE) ---------- */
+
+const canvas2 = await html2canvas(treeElement,{
+scale:2,
+useCORS:true,
+backgroundColor:"#ffffff"
+});
+
+const pageCanvas = document.createElement("canvas");
+const pageCtx = pageCanvas.getContext("2d");
+
+const pageHeightPx = canvas2.width * usableHeight / usableWidth;
+
+let renderedHeight = 0;
+
+while(renderedHeight < canvas2.height){
+
+pageCanvas.width = canvas2.width;
+pageCanvas.height = Math.min(pageHeightPx, canvas2.height - renderedHeight);
+
+pageCtx.clearRect(0,0,pageCanvas.width,pageCanvas.height);
+
+pageCtx.drawImage(
+canvas2,
+0,
+renderedHeight,
+canvas2.width,
+pageCanvas.height,
+0,
+0,
+canvas2.width,
+pageCanvas.height
+);
+
+const imgData = pageCanvas.toDataURL("image/png");
+
+pdf.addPage();
+drawBorder();
+
+const imgHeight = pageCanvas.height * usableWidth / pageCanvas.width;
+
+pdf.addImage(
+imgData,
+"PNG",
+margin,
+margin,
+usableWidth,
+imgHeight
+);
+
+renderedHeight += pageHeightPx;
+}
+
+pdf.save("Pandey_Family_Tree.pdf");
+}
+
+/* ---------- BUILD TREE LIST ---------- */
+
+function buildTreeList(node){
+
+const name = node.querySelector(":scope > .node-content h3");
+
+if(!name) return "";
+
+let html = "<li>" + name.textContent;
+
+const children = node.querySelectorAll(":scope > .children > .node");
+
+if(children.length > 0){
+
+html += "<ul>";
+
+children.forEach(child=>{
+html += buildTreeList(child);
+});
+
+html += "</ul>";
+}
+
+html += "</li>";
+
+return html;
+}
+const modal = document.getElementById("infoModal");
+const btn = document.getElementById("openInfoModal");
+const closeBtn = document.getElementById("closeModal");
+
+btn.onclick = function(){
+modal.classList.add("show");
+}
+
+closeBtn.onclick = function(){
+modal.classList.remove("show");
+}
+
+window.onclick = function(event){
+if(event.target === modal){
+modal.classList.remove("show");
+}
+}
